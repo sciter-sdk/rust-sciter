@@ -2,9 +2,7 @@
 
 use capi::sctypes::*;
 
-
 pub trait BaseWindow {
-
 	fn create(&mut self, rc: RECT, flags: UINT, parent: HWINDOW) -> HWINDOW;
 
 	fn get_hwnd(&self) -> HWINDOW;
@@ -23,14 +21,12 @@ pub trait BaseWindow {
 #[cfg(windows)]
 mod windows {
 
-	use ::{_API};
-	use capi::sctypes::*;
 	use capi::scdef::*;
+	use capi::sctypes::*;
+	use _API;
 
-
-	#[link(name="user32")]
-	extern "system"
-	{
+	#[link(name = "user32")]
+	extern "system" {
 		fn ShowWindow(hwnd: HWINDOW, show: INT) -> BOOL;
 		fn PostMessageW(hwnd: HWINDOW, msg: UINT, w: WPARAM, l: LPARAM) -> BOOL;
 		fn SetWindowTextW(hwnd: HWINDOW, s: LPCWSTR) -> BOOL;
@@ -42,22 +38,22 @@ mod windows {
 		fn PostQuitMessage(code: INT);
 	}
 
-	#[link(name="ole32")]
-	extern "system"
-	{
-		fn OleInitialize(pv: LPCVOID) -> i32;	// HRESULT
+	#[link(name = "ole32")]
+	extern "system" {
+		fn OleInitialize(pv: LPCVOID) -> i32; // HRESULT
 	}
 
-	pub struct OsWindow
-	{
+	pub struct OsWindow {
 		hwnd: HWINDOW,
 		flags: UINT,
 	}
 
 	impl OsWindow {
-
 		pub fn new() -> OsWindow {
-			OsWindow { hwnd: 0 as HWINDOW, flags: 0 }
+			OsWindow {
+				hwnd: 0 as HWINDOW,
+				flags: 0,
+			}
 		}
 
 		pub fn from(hwnd: HWINDOW) -> OsWindow {
@@ -67,11 +63,9 @@ mod windows {
 		fn init_app() {
 			unsafe { OleInitialize(::std::ptr::null()) };
 		}
-
 	}
 
 	impl super::BaseWindow for OsWindow {
-
 		/// Get native window handle.
 		fn get_hwnd(&self) -> HWINDOW {
 			return self.hwnd;
@@ -79,8 +73,7 @@ mod windows {
 
 		/// Create a new native window.
 		fn create(&mut self, rc: RECT, flags: UINT, parent: HWINDOW) -> HWINDOW {
-
-			if (flags & SCITER_CREATE_WINDOW_FLAGS::SW_MAIN as u32) != 0 {
+			if (flags & SCITER_CREATE_WINDOW_FLAGS::SW_MAIN.bits()) != 0 {
 				OsWindow::init_app();
 			}
 
@@ -129,7 +122,6 @@ mod windows {
 
 		/// Get native window title.
 		fn get_title(&self) -> String {
-
 			let n = unsafe { GetWindowTextLengthW(self.hwnd) + 1 };
 			let mut title: Vec<u16> = Vec::new();
 			title.resize(n as usize, 0);
@@ -139,7 +131,14 @@ mod windows {
 
 		/// Run the main app message loop until window been closed.
 		fn run_app(&self) {
-			let mut msg = MSG { hwnd: 0 as HWINDOW, message: 0, wParam: 0, lParam: 0, time: 0, pt: POINT { x: 0, y: 0 } };
+			let mut msg = MSG {
+				hwnd: 0 as HWINDOW,
+				message: 0,
+				wParam: 0,
+				lParam: 0,
+				time: 0,
+				pt: POINT { x: 0, y: 0 },
+			};
 			let pmsg: LPMSG = &mut msg;
 			let null: HWINDOW = ::std::ptr::null_mut();
 			unsafe {
@@ -155,45 +154,29 @@ mod windows {
 			unsafe { PostQuitMessage(0) };
 		}
 	}
-
 }
 
-#[cfg(target_os="linux")]
+#[cfg(target_os = "linux")]
 mod linux {
-
-	use ::{_API};
-	use capi::sctypes::*;
-	use capi::scdef::*;
 	use super::BaseWindow;
+	use capi::scdef::*;
+	use capi::sctypes::*;
+	use _API;
 
-	use ::std::ptr;
+	use std::ptr;
 
-	#[link(name="gtk-3")]
-	extern "C"
-	{
-		fn gtk_init(argc: *const i32, argv: *const *const LPCSTR);
-		fn gtk_main();
-		fn gtk_main_quit();
-		fn gtk_widget_get_toplevel(view: HWINDOW) -> HWINDOW;
-		fn gtk_window_present(hwnd: HWINDOW);
-		fn gtk_widget_hide(hwnd: HWINDOW);
-		fn gtk_window_maximize(hwnd: HWINDOW);
-		fn gtk_window_iconify(hwnd: HWINDOW);
-		fn gtk_window_close(hwnd: HWINDOW);
-		fn gtk_window_set_title(hwnd: HWINDOW, title: LPCSTR);
-		fn gtk_window_get_title(hwnd: HWINDOW) -> LPCSTR;
-	}
 
-	pub struct OsWindow
-	{
+	pub struct OsWindow {
 		hwnd: HWINDOW,
 		flags: UINT,
 	}
 
 	impl OsWindow {
-
 		pub fn new() -> OsWindow {
-			OsWindow { hwnd: 0 as HWINDOW, flags: 0 }
+			OsWindow {
+				hwnd: 0 as HWINDOW,
+				flags: 0,
+			}
 		}
 
 		pub fn from(hwnd: HWINDOW) -> OsWindow {
@@ -201,22 +184,15 @@ mod linux {
 		}
 
 		fn init_app() {
-			unsafe { gtk_init(ptr::null(), ptr::null()) };
+			(_API.SciterExec)(SCITER_APP_CMD::SCITER_APP_INIT.bits(), 0, 0);
 		}
 
 		fn window(&self) -> HWINDOW {
-			let hwnd = self.get_hwnd();
-			if hwnd.is_null() {
-				hwnd
-			} else {
-				unsafe { gtk_widget_get_toplevel(hwnd) }
-			}
+			self.get_hwnd()
 		}
-
 	}
 
 	impl super::BaseWindow for OsWindow {
-
 		/// Get native window handle.
 		fn get_hwnd(&self) -> HWINDOW {
 			return self.hwnd;
@@ -224,17 +200,14 @@ mod linux {
 
 		/// Create a new native window.
 		fn create(&mut self, rc: RECT, flags: UINT, parent: HWINDOW) -> HWINDOW {
-
-			if (flags & SCITER_CREATE_WINDOW_FLAGS::SW_MAIN as u32) != 0 {
+			if (flags & SCITER_CREATE_WINDOW_FLAGS::SW_MAIN.bits()) != 0 {
 				OsWindow::init_app();
 			}
-
 			self.flags = flags;
 
 			#[cfg(not(feature = "windowless"))]
 			{
-				let cb = ptr::null();
-				self.hwnd = (_API.SciterCreateWindow)(flags, &rc, cb, 0 as LPVOID, parent);
+				self.hwnd = (_API.SciterCreateWindow)(flags, &rc, ptr::null(), ptr::null_mut(), parent);
 				if self.hwnd.is_null() {
 					panic!("Failed to create window!");
 				}
@@ -252,9 +225,19 @@ mod linux {
 		fn collapse(&self, hide: bool) {
 			unsafe {
 				if hide {
-					gtk_widget_hide(self.get_hwnd())
+					(_API.SciterWindowExec)(
+						self.window(),
+						SCITER_WINDOW_CMD::SCITER_WINDOW_SET_STATE.bits(),
+						SCITER_WINDOW_STATE::SCITER_WINDOW_STATE_HIDDEN.bits(),
+						0,
+					);
 				} else {
-					gtk_window_iconify(self.window())
+					(_API.SciterWindowExec)(
+						self.window(),
+						SCITER_WINDOW_CMD::SCITER_WINDOW_SET_STATE.bits(),
+						SCITER_WINDOW_STATE::SCITER_WINDOW_STATE_MINIMIZED.bits(),
+						0,
+					);
 				}
 			};
 		}
@@ -264,51 +247,65 @@ mod linux {
 			let wnd = self.window();
 			unsafe {
 				if maximize {
-					gtk_window_maximize(wnd)
+					(_API.SciterWindowExec)(
+						wnd,
+						SCITER_WINDOW_CMD::SCITER_WINDOW_SET_STATE.bits(),
+						SCITER_WINDOW_STATE::SCITER_WINDOW_STATE_MAXIMIZED.bits(),
+						0,
+					);
 				} else {
-					gtk_window_present(wnd)
+					(_API.SciterWindowExec)(
+						wnd,
+						SCITER_WINDOW_CMD::SCITER_WINDOW_SET_STATE.bits(),
+						SCITER_WINDOW_STATE::SCITER_WINDOW_STATE_SHOWN.bits(),
+						0,
+					);
 				}
 			};
 		}
 
 		/// Close window.
 		fn dismiss(&self) {
-			unsafe { gtk_window_close(self.window()) };
+			println!("linux::OsWindow::dismiss()");
+			unsafe {
+				(_API.SciterWindowExec)(
+					self.window(),
+					SCITER_WINDOW_CMD::SCITER_WINDOW_SET_STATE.bits(),
+					SCITER_WINDOW_STATE::SCITER_WINDOW_STATE_CLOSED.bits(),
+					0, // Set to FALSE for request_close behaviour
+				);
+			};
 		}
 
 		/// Set native window title.
 		fn set_title(&mut self, title: &str) {
-			let s = s2u!(title);
-			unsafe { gtk_window_set_title(self.window(), s.as_ptr()) };
+			unimplemented!();
 		}
 
 		/// Get native window title.
 		fn get_title(&self) -> String {
-			let s = unsafe { gtk_window_get_title(self.window()) };
-			return u2s!(s);
+			unimplemented!();
 		}
 
 		/// Run the main app message loop until window been closed.
 		fn run_app(&self) {
-			unsafe { gtk_main() };
+			(_API.SciterExec)(SCITER_APP_CMD::SCITER_APP_LOOP.bits(), 0, 0);
 		}
 
 		/// Post app quit message.
 		fn quit_app(&self) {
-			unsafe { gtk_main_quit() };
+			(_API.SciterExec)(SCITER_APP_CMD::SCITER_APP_STOP.bits(), 0, 0);
 		}
 	}
-
 }
 
-#[cfg(target_os="macos")]
+#[cfg(target_os = "macos")]
 mod macos {
 
 	extern crate objc_foundation;
 
+	use self::objc_foundation::{INSString, NSString};
 	use objc::runtime::{Class, Object};
-	use self::objc_foundation::{NSString, INSString};
-
 
 	/// Activation policies that control whether and how an app may be activated.
 	#[repr(C)]
@@ -319,30 +316,30 @@ mod macos {
 		Prohibited,
 	}
 
-
 	// Note: Starting some OSX version (perhaps, 10.13),
 	// the AppKit framework isn't loaded implicitly.
-	#[link(name="CoreFoundation", kind="framework")]
-	extern {}
+	#[link(name = "CoreFoundation", kind = "framework")]
+	extern "C" {}
 
-	#[link(name="AppKit", kind="framework")]
-	extern {}
+	#[link(name = "AppKit", kind = "framework")]
+	extern "C" {}
 
-	use ::{_API};
-	use capi::sctypes::*;
-	use capi::scdef::*;
 	use super::BaseWindow;
+	use capi::scdef::*;
+	use capi::sctypes::*;
+	use _API;
 
-	pub struct OsWindow
-	{
+	pub struct OsWindow {
 		hwnd: HWINDOW,
 		flags: UINT,
 	}
 
 	impl OsWindow {
-
 		pub fn new() -> OsWindow {
-			OsWindow { hwnd: 0 as HWINDOW, flags: 0, }
+			OsWindow {
+				hwnd: 0 as HWINDOW,
+				flags: 0,
+			}
 		}
 
 		pub fn from(hwnd: HWINDOW) -> OsWindow {
@@ -376,7 +373,6 @@ mod macos {
 	}
 
 	impl super::BaseWindow for OsWindow {
-
 		/// Get native window handle.
 		fn get_hwnd(&self) -> HWINDOW {
 			return self.hwnd;
@@ -384,8 +380,7 @@ mod macos {
 
 		/// Create a new native window.
 		fn create(&mut self, rc: RECT, flags: UINT, parent: HWINDOW) -> HWINDOW {
-
-			if (flags & SCITER_CREATE_WINDOW_FLAGS::SW_MAIN as u32) != 0 {
+			if (flags & SCITER_CREATE_WINDOW_FLAGS::SW_MAIN.bits()) != 0 {
 				OsWindow::init_app();
 			}
 
@@ -395,14 +390,10 @@ mod macos {
 			{
 				let w = rc.right - rc.left;
 				let h = rc.bottom - rc.top;
-				let prc: *const RECT = if w > 0 && h > 0 {
-					&rc
-				} else {
-					std::ptr::null()
-				};
+				let prc: *const RECT = if w > 0 && h > 0 { &rc } else { std::ptr::null() };
 
 				let cb = std::ptr::null();
-				self.hwnd = (_API.SciterCreateWindow)(flags, prc, cb, 0 as LPVOID, parent);
+				self.hwnd = (_API.SciterCreateWindow)(flags, prc, 0 as LPVOID, 0 as LPVOID, 0 as LPVOID);
 				if self.hwnd.is_null() {
 					panic!("Failed to create window!");
 				}
@@ -430,7 +421,7 @@ mod macos {
 		/// Show or maximize window.
 		fn expand(&self, maximize: bool) {
 			let wnd = self.window();
-			if (self.flags & SCITER_CREATE_WINDOW_FLAGS::SW_TITLEBAR as UINT) != 0 {
+			if (self.flags & SCITER_CREATE_WINDOW_FLAGS::SW_TITLEBAR.bits()) != 0 {
 				let app = OsWindow::get_app();
 				let _: () = unsafe { msg_send!(app, activateIgnoringOtherApps:true) };
 			}
@@ -474,15 +465,13 @@ mod macos {
 			let _: () = unsafe { msg_send!(app, terminate:app) };
 		}
 	}
-
 }
-
 
 #[cfg(windows)]
 pub type OsWindow = windows::OsWindow;
 
-#[cfg(target_os="linux")]
+#[cfg(target_os = "linux")]
 pub type OsWindow = linux::OsWindow;
 
-#[cfg(target_os="macos")]
+#[cfg(target_os = "macos")]
 pub type OsWindow = macos::OsWindow;

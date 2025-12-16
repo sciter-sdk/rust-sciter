@@ -17,7 +17,7 @@ pub(crate) struct BoxedHandler {
 }
 
 fn is_detach_event(evtg: UINT, params: LPVOID) -> bool {
-	let evtg : EVENT_GROUPS = unsafe { ::std::mem::transmute(evtg) };
+	let evtg : EVENT_GROUPS = EVENT_GROUPS::from_bits_truncate(evtg);
 	if evtg == EVENT_GROUPS::HANDLE_INITIALIZATION {
 		assert!(!params.is_null());
 		let scnm = params as *const INITIALIZATION_EVENTS;
@@ -94,14 +94,14 @@ pub(crate) extern "system" fn _event_handler_proc<T: EventHandler>(tag: LPVOID, 
 
 fn process_events(me: &mut dyn EventHandler, he: HELEMENT, evtg: UINT, params: LPVOID) -> BOOL
 {
-	let evtg : EVENT_GROUPS = unsafe { ::std::mem::transmute(evtg) };
+	let evtg : EVENT_GROUPS = EVENT_GROUPS::from_bits_truncate(evtg);
 	if he.is_null()
 		&& evtg != EVENT_GROUPS::SUBSCRIPTIONS_REQUEST
 		&& evtg != EVENT_GROUPS::HANDLE_BEHAVIOR_EVENT
 		&& evtg != EVENT_GROUPS::HANDLE_INITIALIZATION
 		&& evtg != EVENT_GROUPS::HANDLE_SOM
 	{
-		eprintln!("[sciter] warning! null element for {:04X}", evtg as u32);
+		eprintln!("[sciter] warning! null element for {:04X}", evtg.bits());
 	}
 
 	let result = match evtg {
@@ -161,9 +161,9 @@ fn process_events(me: &mut dyn EventHandler, he: HELEMENT, evtg: UINT, params: L
 			let scnm = params as *const BEHAVIOR_EVENT_PARAMS;
 			let nm = unsafe { &*scnm };
 
-      use dom::event::EventReason;
-			let code :BEHAVIOR_EVENTS = unsafe{ ::std::mem::transmute(nm.cmd & 0x0_0FFF) };
-			let phase: PHASE_MASK = unsafe { ::std::mem::transmute(nm.cmd & 0xFFFF_F000) };
+		    use dom::event::EventReason;
+			let code = BEHAVIOR_EVENTS::from_bits_truncate(nm.cmd & 0x0_0FFF);
+			let phase = PHASE_MASK::from_bits_truncate(nm.cmd & 0xFFFF_F000);
 			let reason = match code {
 				BEHAVIOR_EVENTS::EDIT_VALUE_CHANGED | BEHAVIOR_EVENTS::EDIT_VALUE_CHANGING => {
 					let reason: EDIT_CHANGED_REASON = unsafe{ ::std::mem::transmute(nm.reason as UINT) };
@@ -220,7 +220,13 @@ fn process_events(me: &mut dyn EventHandler, he: HELEMENT, evtg: UINT, params: L
       assert!(!params.is_null());
       let scnm = params as *const METHOD_PARAMS;
       let nm = unsafe { & *scnm };
-      let code: BEHAVIOR_METHOD_IDENTIFIERS = unsafe { ::std::mem::transmute((*nm).method) };
+      let code = match (*nm).method {
+          1 => BEHAVIOR_METHOD_IDENTIFIERS::DO_CLICK,
+          0xFC => BEHAVIOR_METHOD_IDENTIFIERS::IS_EMPTY,
+          0xFD => BEHAVIOR_METHOD_IDENTIFIERS::GET_VALUE,
+          0xFE => BEHAVIOR_METHOD_IDENTIFIERS::SET_VALUE,
+          _ => BEHAVIOR_METHOD_IDENTIFIERS::FIRST_APPLICATION_METHOD_ID,
+      };
       use capi::scbehavior::BEHAVIOR_METHOD_IDENTIFIERS::*;
 
       // output values
@@ -312,7 +318,7 @@ fn process_events(me: &mut dyn EventHandler, he: HELEMENT, evtg: UINT, params: L
 
 		// unknown `EVENT_GROUPS` notification
 		_ => {
-			eprintln!("[sciter] warning! unknown event group {:04X}", evtg as u32);
+			eprintln!("[sciter] warning! unknown event group {:04X}", evtg.bits());
 			false
 		},
 	};
